@@ -1,0 +1,66 @@
+services:
+  frontend:
+    build:
+      context: ./frontend
+    container_name: frontend
+    ports:
+      - "8000:8000"
+    depends_on:
+      - restapi
+    networks:
+      - app-network
+
+  restapi:
+    build:
+      context: ./restapi
+    container_name: restapi
+    ports:
+      - "8001:8001"
+    command: sh -c "./wait-for-it.sh db:5432 -- uvicorn main:app --host 0.0.0.0 --port 8001"
+    environment:
+      - DB_NAME=earthquake_db
+      - DB_USER=postgres
+      - DB_PASSWORD=mysecret
+      - DB_HOST=db
+      - DB_PORT=5432
+    depends_on:
+      - db
+    networks:
+      - app-network
+
+  scrapper:
+    build:
+      context: ./scrapper
+    container_name: scrapper
+    command: sh -c "./wait-for-it.sh db:5432 -- python -m bot"
+    environment:
+      - DB_NAME=earthquake_db
+      - DB_USER=postgres
+      - DB_PASSWORD=mysecret
+      - DB_HOST=db
+      - DB_PORT=5432
+    depends_on:
+      - db
+      - restapi
+    networks:
+      - app-network
+
+  db:
+    image: postgres:15
+    container_name: postgres-db
+    restart: always
+    environment:
+      - POSTGRES_DB=earthquake_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=mysecret
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - app-network
+
+volumes:
+  pgdata:
+
+networks:
+  app-network:
+    driver: bridge

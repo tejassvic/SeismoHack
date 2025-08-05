@@ -1,0 +1,38 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+.custom-cluster-wrapper {
+  background: transparent;
+  border: none;
+}
+
+.custom-cluster-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  font-size: 14px;
+  color: white;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  box-shadow: 0 0 8px rgba(0, 0, 0, 0.3);
+  transition: transform 0.2s ease;
+}
+
+.custom-cluster-icon:hover {
+  transform: scale(1.2);
+}
+
+.cluster-small {
+  background-color: #4caf50; /* Green */
+}
+
+.cluster-medium {
+  background-color: #ff9800; /* Orange */
+}
+
+.cluster-large {
+  background-color: #f44336; /* Red */
+}
