@@ -14,14 +14,11 @@ L.Icon.Default.mergeOptions({
 })
 
 // ⬇️ Custom icon function goes here
-const getInfrastructureIcon = (category) => {
+const getInfrastructureIcon = (urgency) => {
   const iconColor = (
-    category === 'Healthcare' ? '#ef4444' :
-    category === 'Education' ? '#3b82f6' :
-    category === 'Emergency Services' ? '#f97316' :
-    category === 'Law Enforcement' ? '#8b5cf6' :
-    category === 'Transport' ? '#22c55e' :
-    category === 'Commercial' ? '#eab308' :
+    urgency === 'High' ? '#FF0000' :
+    urgency === 'Medium' ? '#FFBF00' :
+    urgency === 'Low' ? '#50C878' :
     '#6b7280'
   );
 
@@ -131,7 +128,7 @@ function ImpactMap() {
     <Marker
       key={infra.key}
       position={[infra.latitude, infra.longitude]}
-      icon={getInfrastructureIcon(infra.category)}
+      icon={getInfrastructureIcon(infra.urgency)}
     >
       <Popup>
         <div className="min-w-[200px]">
@@ -324,7 +321,7 @@ function ImpactMap() {
                     <Marker
                       key={`${event.event_id}-${infrastructure.id || index}`}
                       position={[infrastructure.latitude, infrastructure.longitude]}
-                      icon={getInfrastructureIcon(infrastructure.category)}
+                      icon={getInfrastructureIcon(infrastructure.urgency)}
                     >
                       <Popup>
                         <div className="min-w-[200px]">
