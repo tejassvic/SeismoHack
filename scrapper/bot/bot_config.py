@@ -16,7 +16,7 @@ DATABASE_CONFIG = {
     'database': os.getenv('DB_NAME', 'earthquake_db'),
     'user': os.getenv('DB_USER', 'postgres'),
     'password': os.getenv('DB_PASSWORD', 'mysecret'),
-    'host': os.getenv('DB_HOST', 'custom-postgres'),
+    'host': os.getenv('DB_HOST', 'localhost'),
     'port': int(os.getenv('DB_PORT', '5432'))
 }
 

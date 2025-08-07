@@ -66,11 +66,8 @@ class DataProcessor:
             max_area = self.calculate_area(max_radius_adj)
             
             return {
-                'empirical_radius_raw': round(empirical_radius_raw, 2),
                 'empirical_radius_adj': round(empirical_radius_adj, 2),
-                'strong_radius_raw': round(strong_radius_raw, 2),
                 'strong_radius_adj': round(strong_radius_adj, 2),
-                'max_radius_raw': round(max_radius_raw, 2),
                 'max_radius_adj': round(max_radius_adj, 2),
                 'empirical_area': round(empirical_area, 2),
                 'strong_area': round(strong_area, 2),
@@ -181,7 +178,6 @@ class DataProcessor:
             event_name = event['event_name']
             origin_time = event['origin_time']
             event_type = event['event_type']
-            is_intensity = event['is_intensity']
             
             # Parse magnitude and depth
             magnitude, depth = self.parse_magnitude_depth(event['magnitude_depth'])
@@ -199,24 +195,20 @@ class DataProcessor:
 
             # Create database row tuple
             row = (
-                event_id,
-                event_name,
-                dt_with_tz,
-                latitude,
-                longitude,
-                event_type,
-                is_intensity,
-                magnitude,
-                depth,
-                calculations['empirical_radius_raw'],
-                calculations['empirical_radius_adj'],
-                calculations['strong_radius_raw'],
-                calculations['strong_radius_adj'],
-                calculations['max_radius_raw'],
-                calculations['max_radius_adj'],
-                calculations['empirical_area'],
-                calculations['strong_area'],
-                calculations['max_area']
+                event_id, # 0
+                event_name, # 1
+                dt_with_tz, # 2
+                latitude, # 3
+                longitude, # 4
+                event_type, # 5
+                magnitude, # 6
+                depth,  # 7
+                calculations['empirical_radius_adj'], # 8
+                calculations['strong_radius_adj'], # 9
+                calculations['max_radius_adj'], # 10
+                calculations['empirical_area'], # 11
+                calculations['strong_area'], # 12
+                calculations['max_area'] # 13
             )
             
             # Log seismic event if database manager is available
@@ -302,7 +294,7 @@ class DataProcessor:
         """
         required_fields = [
             'event_id', 'event_name', 'origin_time', 'magnitude_depth',
-            'lat_long', 'event_type', 'is_intensity'
+            'lat_long', 'event_type'
         ]
         
         for field in required_fields:

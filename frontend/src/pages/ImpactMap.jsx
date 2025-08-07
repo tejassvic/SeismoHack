@@ -57,7 +57,7 @@ function ImpactMap() {
     const fetchEarthquakeEvents = async () => {
       try {
         // Fetch all earthquake events from the API
-        const response = await fetch('http://localhost:8001/api/v1/earthquake-events?page=1&page_size=50')
+        const response = await fetch('http://localhost:9001/api/v1/earthquake-events?page=1&page_size=50')
         
         if (!response.ok) {
           setError('Failed to fetch earthquake data')
@@ -372,12 +372,9 @@ function ImpactMap() {
                 selectedEvent.critical_infrastructure.map((infrastructure, index) => (
                   <div key={`${selectedEvent.event_id}-${infrastructure.id || index}`} className="flex items-center space-x-2 p-2 hover:bg-gray-50 rounded">
                     <div className={`w-3 h-3 rounded-full ${
-                      infrastructure.category === 'Healthcare' ? 'bg-red-500' :
-                      infrastructure.category === 'Education' ? 'bg-blue-500' :
-                      infrastructure.category === 'Emergency Services' ? 'bg-orange-500' :
-                      infrastructure.category === 'Law Enforcement' ? 'bg-purple-500' :
-                      infrastructure.category === 'Transport' ? 'bg-green-500' :
-                      infrastructure.category === 'Commercial' ? 'bg-yellow-500' :
+                        infrastructure.urgency === 'High' ? 'bg-red-500' :
+                        infrastructure.urgency === 'Medium' ? 'bg-amber-500' :
+                        infrastructure.urgency === 'Low' ? 'bg-emerald-500' :
                       'bg-gray-500'
                     }`}></div>
                     <div className="flex-1 text-sm">
@@ -404,12 +401,9 @@ function ImpactMap() {
                   event.critical_infrastructure.map((infrastructure, index) => (
                     <div key={`${event.event_id}-${infrastructure.id || index}`} className="flex items-center space-x-2 p-2 hover:bg-gray-50 rounded">
                       <div className={`w-3 h-3 rounded-full ${
-                        infrastructure.category === 'Healthcare' ? 'bg-red-500' :
-                        infrastructure.category === 'Education' ? 'bg-blue-500' :
-                        infrastructure.category === 'Emergency Services' ? 'bg-orange-500' :
-                        infrastructure.category === 'Law Enforcement' ? 'bg-purple-500' :
-                        infrastructure.category === 'Transport' ? 'bg-green-500' :
-                        infrastructure.category === 'Commercial' ? 'bg-yellow-500' :
+                        infrastructure.urgency === 'High' ? 'bg-red-500' :
+                        infrastructure.urgency === 'Medium' ? 'bg-amber-500' :
+                        infrastructure.urgency === 'Low' ? 'bg-emerald-500' :
                         'bg-gray-500'
                       }`}></div>
                       <div className="flex-1 text-sm">

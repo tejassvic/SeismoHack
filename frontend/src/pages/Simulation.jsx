@@ -23,7 +23,7 @@ function Simulation() {
     setSimulationResult(null);
 
     try {
-      const response = await fetch('http://localhost:8001/api/v1/send-alert', {
+      const response = await fetch('http://localhost:9001/api/v1/send-alert', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

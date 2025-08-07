@@ -9,3 +9,9 @@ osmnx==1.6.0
 pandas==2.1.4
 shapely==2.0.2
 geopandas==0.14.1 
+numpy
+scikit-learn==1.6.1
+joblib
+sqlalchemy[asyncio]>=1.4
+asyncpg
+greenlet

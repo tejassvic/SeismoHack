@@ -10,6 +10,7 @@ from .scraper import EarthquakeScraper
 from .processor import DataProcessor
 from .database import DatabaseManager
 from .logger import setup_logger, get_logger
+from .ml_model import predict_single
 
 class ScraperBot:
     """
@@ -29,7 +30,7 @@ class ScraperBot:
         
         # Initialize components
         self.scraper = EarthquakeScraper(**(scraper_config or {}))
-        self.db_manager = DatabaseManager(db_config)
+        self.db_manager = DatabaseManager()
         self.processor = DataProcessor(self.db_manager)
         
         self.logger.info("Scraper Bot initialized successfully")
@@ -53,12 +54,11 @@ class ScraperBot:
             self.logger.info("Starting earthquake data scraping process")
             
             # Step 1: Connect to database
-            if not await self.db_manager.connect():
+            if not await self.db_manager.test_connection():
                 raise Exception("Failed to connect to database")
             
             # Step 2: Create table if not exists
-            if not await self.db_manager.create_table_if_not_exists():
-                raise Exception("Failed to create/verify database table")
+            await self.db_manager.create_tables()
             
             # Step 3: Scrape earthquake data
             self.logger.info("Scraping earthquake data...")
@@ -70,36 +70,35 @@ class ScraperBot:
                 results['success'] = True
                 return results
             
-            # Step 4: Process earthquake data
+            # # Step 4: Process earthquake data
             self.logger.info("Processing earthquake data...")
             processed_rows = await self.processor.process_earthquake_data(earthquake_events)
             results['events_processed'] = len(processed_rows)
             
-            # Step 5: Insert data into database
+            # # Step 5: Insert data into database
             if processed_rows:
                 self.logger.info("Inserting data into database...")
                 
                 # Get insertion statistics before inserting
-                insertion_stats = await self.db_manager.get_insertion_statistics(processed_rows)
-                self.logger.info(f"Insertion stats: {insertion_stats['new_events']} new out of {insertion_stats['total_events']} total ({insertion_stats['insertion_rate']}% new)")
+                # insertion_stats = await self.db_manager.get_insertion_statistics(processed_rows)
+                # self.logger.info(f"Insertion stats: {insertion_stats['new_events']} new out of {insertion_stats['total_events']} total ({insertion_stats['insertion_rate']}% new)")
                 
                 # Get the count of events that will actually be inserted (after filtering)
                 new_events = await self.db_manager.filter_new_events(processed_rows)
                 results['events_inserted'] = len(new_events)
                 
                 if await self.db_manager.insert_earthquake_data(processed_rows):
+                # if True:
                     self.logger.info(f"Database insertion completed. {len(new_events)} new events inserted out of {len(processed_rows)} processed")
                     
                     # Process critical infrastructure for new events
                     if new_events:
                         await self._process_critical_infrastructure(new_events, earthquake_events)
-                else:
-                    raise Exception("Failed to insert data into database")
             else:
                 results['events_inserted'] = 0
             
-            results['success'] = True
-            self.logger.info("Earthquake scraping process completed successfully")
+            # results['success'] = True
+            # self.logger.info("Earthquake scraping process completed successfully")
             
         except Exception as e:
             self.logger.error(f"Error during earthquake scraping process: {e}")
@@ -107,7 +106,7 @@ class ScraperBot:
         
         finally:
             # Clean up
-            await self.db_manager.disconnect()
+            await self.db_manager.close()
             await self.scraper.close()
         
         return results 
@@ -139,21 +138,68 @@ class ScraperBot:
                 event_name = processed_row[1]  # event_name is at index 1
                 latitude = processed_row[3]
                 longitude = processed_row[4]
-                magnitude = processed_row[7]
-                max_radius_adj = processed_row[14]  # max_radius_adj is at index 14
-                
-                self.logger.info(f"Finding critical infrastructure for earthquake {event_id} (magnitude {magnitude}, max_radius_adj {max_radius_adj}km)")
+                magnitude = processed_row[6]
+                depth = processed_row[7]
+                empirical_radius_adj = processed_row[8]
+                strong_radius_adj = processed_row[9]
+                max_radius_adj = processed_row[10]  # max_radius_adj is at index 14
+                max_area = processed_row[13]  # max_area is at index 13
+
+                # event_id, # 0
+                # event_name, # 1
+                # dt_with_tz, # 2
+                # latitude, # 3
+                # longitude, # 4
+                # event_type, # 5
+                # magnitude, # 6
+                # depth,  # 7
+                # calculations['empirical_radius_adj'], # 8
+                # calculations['strong_radius_adj'], # 9
+                # calculations['max_radius_adj'], # 10
+                # calculations['empirical_area'], # 11
+                # calculations['strong_area'], # 12
+                # calculations['max_area'] # 13
+
+
+                self.logger.info(f"Finding critical infrastructure for earthquake {event_id} (magnitude {magnitude}, max_area {max_area}km)")
                 
                 # Find critical infrastructure using calculated max_radius_adj
-                infrastructure_list = await self.processor.find_critical_infrastructure(latitude, longitude, max_radius_adj)
+                infrastructure_list = await self.processor.find_critical_infrastructure(latitude, longitude, max_area)
                 
                 if infrastructure_list:
                     # Insert infrastructure into database
-                    infrastructure_ids = await self.db_manager.insert_critical_infrastructure(infrastructure_list, event_name)
-                    
+                    infrastructure_ids = await self.db_manager.insert_critical_infrastructure(infrastructure_list)
+
                     if infrastructure_ids:
+                        # Create Data
+                        def find_by_osm_id(osm_id: str, data):
+                            return next((item for item in data if item['osm_id'] == osm_id), None)
+                        data = []
+                        for infra in infrastructure_ids:
+                            infra_data = find_by_osm_id(infra, infrastructure_list)
+                            if infra_data:
+                                distance_km = infra_data.get('distance_km', 0.0)
+                                ml_input = {
+                                    "magnitude": magnitude,
+                                    "depth_km": depth,
+                                    "distance_km": infra_data.get('distance_km', 'Unknown'),
+                                    "category": infra_data.get('category', 'Unknown'),
+                                    "amenity_type": infra_data.get('amenity_type', 'Unknown'),
+                                    "inside_strong_radius": distance_km < strong_radius_adj,
+                                    "inside_empirical_radius": strong_radius_adj <= distance_km < empirical_radius_adj,
+                                    "inside_max_radius": empirical_radius_adj <= distance_km < max_radius_adj
+                                }
+
+                                data.append({
+                                    'osm_id': infra,
+                                    'distance_meters': infra_data.get('distance_meters', 0.0),
+                                    'distance_km': infra_data.get('distance_km', 0.0),
+                                    'urgency': predict_single(ml_input),
+                                })
+
+
                         # Link infrastructure to earthquake event
-                        await self.db_manager.link_infrastructure_to_earthquake(event_id, infrastructure_ids)
+                        await self.db_manager.link_infrastructure_to_earthquake(event_id, data)
                         total_infrastructure_found += len(infrastructure_list)
                         
                         self.logger.info(f"Linked {len(infrastructure_ids)} infrastructure items to earthquake {event_id}")

@@ -96,8 +96,6 @@ class OSMInfrastructureFinder:
             if gdf.empty:
                 self.logger.warning(f"No amenities found at ({lat}, {lon}) within {radius}m")
                 return pd.DataFrame()
-
-            print(gdf)
             
             self.logger.info(f"Found {len(gdf)} amenities near ({lat}, {lon})")
             return gdf
@@ -151,7 +149,9 @@ class OSMInfrastructureFinder:
                     
                     # Extract coordinates based on geometry type
                     coords = self._extract_coordinates(row.geometry, lat, lon)
-                    
+
+                    distance_meters = self._calculate_distance(lat, lon, coords['latitude'], coords['longitude'])
+                    print("distance", distance_meters)
                     infrastructure = {
                         'osm_id': osm_id_str,
                         'name': name,
@@ -160,7 +160,8 @@ class OSMInfrastructureFinder:
                         'latitude': coords['latitude'],
                         'longitude': coords['longitude'],
                         'geometry': row.geometry,
-                        'distance_meters': self._calculate_distance(lat, lon, coords['latitude'], coords['longitude']),
+                        'distance_meters': distance_meters,
+                        'distance_km': distance_meters / 1000,
                         'tags': self._extract_relevant_tags(row)
                     }
                     infrastructure_list.append(infrastructure)

@@ -13,7 +13,7 @@ function App() {
         {/* Dark Sidebar */}
         <div className="w-64 bg-gray-800 text-white flex flex-col p-4">
           <div className="mb-8">
-            <h1 className="text-xl font-bold">SeismoSim</h1>
+            <h1 className="text-xl font-bold">Seismic Link</h1>
             <p className="text-gray-400 text-sm">Seismic Response Simulator</p>
           </div>
           

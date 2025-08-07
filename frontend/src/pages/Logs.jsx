@@ -8,6 +8,7 @@ function Logs() {
   const [currentPage, setCurrentPage] = useState(1);
   const [totalPages, setTotalPages] = useState(1);
   const [pagination, setPagination] = useState({ total_count: 0 });
+  const [stats, setStats] = useState([]);
   const [expandedDescriptions, setExpandedDescriptions] = useState(new Set());
 
   // Fetch system logs from backend
@@ -17,7 +18,7 @@ function Logs() {
       setError('');
       
       try {
-        const response = await fetch(`http://localhost:8001/api/v1/system-logs?page=${currentPage}`);
+        const response = await fetch(`http://localhost:9001/api/v1/system-logs?page=${currentPage}`);
         
         if (!response.ok) {
           throw new Error(`HTTP error! status: ${response.status}`);
@@ -26,6 +27,7 @@ function Logs() {
         const data = await response.json();
         
         setSystemLogs(data.logs || []);
+        setStats(data.stats || {});
         setTotalPages(data.pagination?.total_pages || 1);
         setPagination(data.pagination || { total_count: 0 });
         setLoading(false);
@@ -177,16 +179,16 @@ function Logs() {
           <h2 className="text-2xl font-bold mb-6">Log Summary</h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
             <div className="bg-white p-6 rounded-lg shadow-md flex flex-col items-center justify-center text-center">
-              <div className="text-lg font-semibold text-gray-700 mb-2">Total Events</div>
-              <div className="text-5xl font-extrabold text-green-600">{pagination.total_count}</div>
+              <div className="text-lg font-semibold text-gray-700 mb-2">Seismic Events</div>
+              <div className="text-5xl font-extrabold text-green-600">{stats.seismic_event_count}</div>
             </div>
             <div className="bg-white p-6 rounded-lg shadow-md flex flex-col items-center justify-center text-center">
-              <div className="text-lg font-semibold text-gray-700 mb-2">Simulations Run</div>
-              <div className="text-5xl font-extrabold text-green-600">15</div>
+              <div className="text-lg font-semibold text-gray-700 mb-2">Map Updates</div>
+              <div className="text-5xl font-extrabold text-green-600">{stats.map_update_count}</div>
             </div>
             <div className="bg-white p-6 rounded-lg shadow-md flex flex-col items-center justify-center text-center">
               <div className="text-lg font-semibold text-gray-700 mb-2">Alerts Generated</div>
-              <div className="text-5xl font-extrabold text-green-600">30</div>
+              <div className="text-5xl font-extrabold text-green-600">{stats.cap_alert_count}</div>
             </div>
           </div>
           {/* End Log Summary Section */}

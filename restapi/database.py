@@ -10,6 +10,26 @@ import os
 import json
 from datetime import datetime
 
+def merge_by_osm_id(list1, list2):
+    """
+    Merge two lists of dicts on the 'osm_id' key.
+    
+    If the same osm_id exists in both, combine the dictionaries.
+    """
+    # Index list2 by osm_id
+    index = {item['osm_id']: item for item in list2}
+
+    merged = []
+    for item1 in list1:
+        osm_id = item1['osm_id']
+        item2 = index.get(osm_id, {})
+        
+        # Combine dictionaries (item2 may be empty if not found)
+        merged_item = {**item1, **item2}
+        merged.append(merged_item)
+
+    return merged
+
 class DatabaseManager:
     """
     Manages PostgreSQL database operations for earthquake data using async operations
@@ -32,7 +52,7 @@ class DatabaseManager:
             'user': os.getenv('DB_USER', 'postgres'),
             'password': os.getenv('DB_PASSWORD', 'mysecret'),
             'host': os.getenv('DB_HOST', '127.0.0.1'),
-            'port': int(os.getenv('DB_PORT', '6543'))
+            'port': int(os.getenv('DB_PORT', '5432'))
         }
 
     async def connect(self):
@@ -74,11 +94,8 @@ class DatabaseManager:
                     is_intensity BOOLEAN,
                     magnitude FLOAT,
                     depth_km FLOAT,
-                    empirical_radius_raw FLOAT,
                     empirical_radius_adj FLOAT,
-                    strong_radius_raw FLOAT,
                     strong_radius_adj FLOAT,
-                    max_radius_raw FLOAT,
                     max_radius_adj FLOAT,
                     empirical_area FLOAT,
                     strong_area FLOAT,
@@ -98,7 +115,6 @@ class DatabaseManager:
                     amenity_type VARCHAR,
                     latitude FLOAT,
                     longitude FLOAT,
-                    distance_meters FLOAT,
                     geometry_type VARCHAR,
                     geometry_data TEXT,
                     tags JSONB,
@@ -166,11 +182,10 @@ class DatabaseManager:
             events = await self.connection.fetch("""
                 SELECT 
                     event_id, event_name, origin_time, latitude, longitude,
-                    event_type, is_intensity, magnitude, depth_km,
-                    empirical_radius_raw, empirical_radius_adj,
-                    strong_radius_raw, strong_radius_adj,
-                    max_radius_raw, max_radius_adj,
-                    empirical_area, strong_area, max_area,
+                    event_type, magnitude, depth_km,
+                    empirical_radius_adj, strong_radius_adj,
+                    max_radius_adj, empirical_area, 
+                    strong_area, max_area,
                     critical_structures, created_at
                 FROM earthquake_events
                 ORDER BY origin_time DESC
@@ -181,19 +196,18 @@ class DatabaseManager:
             events_list = []
             for event in events:
                 event_dict = dict(event)
-                # Get critical infrastructure for this event
-                if event_dict['critical_structures'] and len(event_dict['critical_structures']) > 0:
-                    infrastructure = await self.get_infrastructure_for_earthquake(event_dict['event_id'])
-                    event_dict['critical_infrastructure'] = infrastructure
+
+                # # Get critical infrastructure for this event
+                critical_structures = json.loads(event_dict['critical_structures'])
+                if critical_structures and len(critical_structures) > 0:
+                    osm_ids = [event['osm_id'] for event in critical_structures]
+                    infrastructure = await self.get_infrastructure_for_earthquake(osm_ids)
+                    event_dict['critical_infrastructure'] = merge_by_osm_id(critical_structures, infrastructure)
                 else:
                     event_dict['critical_infrastructure'] = []
-                
-                # Remove critical_structures field from response
-                if 'critical_structures' in event_dict:
-                    del event_dict['critical_structures']
-                
-                events_list.append(event_dict)
             
+                events_list.append(event_dict)
+
             return {
                 'events': events_list,
                 'pagination': {
@@ -216,39 +230,29 @@ class DatabaseManager:
                 }
             }
 
-    async def get_infrastructure_for_earthquake(self, event_id):
+
+    async def get_infrastructure_for_earthquake(self, osm_ids: list[str]):
         """
-        Get critical infrastructure linked to an earthquake event
-        
+        Get critical infrastructure matching the given OSM IDs.
+
         Args:
-            event_id (str): Earthquake event ID
-            
+            osm_ids (list): List of OSM IDs (strings)
+
         Returns:
             list: List of infrastructure dictionaries
         """
         try:
-            # First get the critical_structures array for this event
-            critical_structures = await self.connection.fetchval("""
-                SELECT critical_structures 
-                FROM earthquake_events 
-                WHERE event_id = $1
-            """, event_id)
-            
-            if not critical_structures:
+            if not osm_ids:
                 return []
-            
-            # The critical_structures array contains string IDs that need to be matched with ci.id
-            # We need to cast the ci.id to text for comparison with the string array
+
+            # Query critical_infrastructures for matching osm_ids
             rows = await self.connection.fetch("""
-                SELECT ci.* 
-                FROM critical_infrastructures ci
-                WHERE ci.id::text = ANY($1::text[])
-                ORDER BY ci.distance_meters
-            """, critical_structures)
-            
+                SELECT * FROM critical_infrastructures
+                WHERE osm_id = ANY($1::text[])
+            """, osm_ids)
+
             infrastructure_list = []
             for row in rows:
-                # Parse tags if it's a string, otherwise use as is
                 tags = row['tags']
                 if isinstance(tags, str):
                     try:
@@ -257,7 +261,7 @@ class DatabaseManager:
                         tags = {}
                 elif tags is None:
                     tags = {}
-                
+
                 infrastructure_item = {
                     'id': row['id'],
                     'osm_id': row['osm_id'],
@@ -266,17 +270,18 @@ class DatabaseManager:
                     'amenity_type': row['amenity_type'],
                     'latitude': row['latitude'],
                     'longitude': row['longitude'],
-                    'distance_meters': row['distance_meters'],
                     'geometry_type': row['geometry_type'],
                     'tags': tags
                 }
                 infrastructure_list.append(infrastructure_item)
-            
+
             return infrastructure_list
-            
+
         except Exception as e:
-            print(f"Error getting infrastructure for earthquake {event_id}: {e}")
+            print(f"Error getting infrastructure for OSM IDs {osm_ids}: {e}")
             return []
+
+
 
     async def get_system_logs(self, page: int = 1, page_size: int = 10):
         """
@@ -295,6 +300,9 @@ class DatabaseManager:
             
             # Get total count
             total_count = await self.connection.fetchval("SELECT COUNT(*) FROM system_logs")
+            seismic_event_count = await self.connection.fetchval("SELECT COUNT(*) FROM system_logs WHERE event_type = 'Seismic Event'")
+            map_update_count = await self.connection.fetchval("SELECT COUNT(*) FROM system_logs WHERE event_type = 'Map Update'")
+            cap_alert_count = await self.connection.fetchval("SELECT COUNT(*) FROM system_logs WHERE event_type = 'Cap Alert'")
             
             # Get logs with pagination
             logs = await self.connection.fetch("""
@@ -309,6 +317,12 @@ class DatabaseManager:
             
             return {
                 'logs': logs_list,
+                'stats': {
+                    'total_logs': total_count,
+                    'seismic_event_count': seismic_event_count,
+                    'map_update_count': map_update_count,
+                    'cap_alert_count': cap_alert_count
+                },
                 'pagination': {
                     'page': page,
                     'page_size': page_size,

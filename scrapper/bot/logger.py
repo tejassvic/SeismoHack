@@ -9,7 +9,9 @@ import logging
 import os
 from datetime import datetime
 
+
 def setup_logger(name, log_level=logging.INFO, log_file=None):
+    # log_level = logging.WARNING
     """
     Set up a logger with console and file handlers
     

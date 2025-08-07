@@ -34,7 +34,7 @@ async def lifespan(app: FastAPI):
         raise Exception("Failed to connect to database")
     
     # Create tables if they don't exist
-    await db_manager.create_table_if_not_exists()
+    # await db_manager.create_table_if_not_exists()
     
     yield
     
@@ -202,4 +202,4 @@ async def health_check():
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000) 
+    uvicorn.run(app, host="0.0.0.0", port=9001) 

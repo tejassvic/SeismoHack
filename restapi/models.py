@@ -2,7 +2,8 @@
 Pydantic models for request/response validation
 """
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, validator
+import json
 from typing import List, Optional, Dict, Any
 from datetime import datetime
 from enum import Enum
@@ -28,7 +29,6 @@ class CriticalInfrastructure(BaseModel):
     amenity_type: Optional[str]
     latitude: float
     longitude: float
-    distance_meters: float
     geometry_type: Optional[str]
     tags: Optional[Dict[str, Any]] = Field(default_factory=dict)
 
@@ -40,20 +40,35 @@ class EarthquakeEvent(BaseModel):
     latitude: float
     longitude: float
     event_type: Optional[str]
-    is_intensity: Optional[bool]
     magnitude: Optional[float]
     depth_km: Optional[float]
-    empirical_radius_raw: Optional[float]
+
     empirical_radius_adj: Optional[float]
-    strong_radius_raw: Optional[float]
-    strong_radius_adj: Optional[float]
-    max_radius_raw: Optional[float]
-    max_radius_adj: Optional[float]
     empirical_area: Optional[float]
+
+    strong_radius_adj: Optional[float]
     strong_area: Optional[float]
+
+    max_radius_adj: Optional[float]
     max_area: Optional[float]
-    critical_infrastructure: List[CriticalInfrastructure] = []
+
+    critical_infrastructure: Optional[List[Dict[str, Any]]] = []
     created_at: datetime
+
+    @validator("critical_infrastructure", pre=True)
+    def parse_critical_structures(cls, v):
+        if isinstance(v, str):
+            try:
+                return json.loads(v)
+            except json.JSONDecodeError:
+                raise ValueError("Invalid JSON string for critical_infrastructure")
+        return v
+
+class CriticalInfrastructures(BaseModel):
+    infrastructure: str
+    distance_meters: float
+    distance_km: float
+    urgency: str
 
 class SystemLog(BaseModel):
     """System log model"""
@@ -108,6 +123,7 @@ class SystemLogsResponse(BaseModel):
     """Response model for system logs endpoint"""
     logs: List[SystemLog]
     pagination: PaginationInfo
+    stats: Dict[str, Any] = Field(default_factory=dict, description="Statistics about the logs")
 
 class ErrorResponse(BaseModel):
     """Error response model"""

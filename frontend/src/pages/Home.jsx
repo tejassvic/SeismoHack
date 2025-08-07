@@ -13,32 +13,40 @@ function Home() {
 
   // Fetch earthquake events from backend
   useEffect(() => {
-    const fetchEarthquakeEvents = async () => {
+    const fetchData = async () => {
       setLoading(true);
       setError('');
-      
+
       try {
-        const response = await fetch(`http://localhost:8001/api/v1/earthquake-events?page=${currentPage}`);
-        
-        if (!response.ok) {
-          throw new Error(`HTTP error! status: ${response.status}`);
+        const [eventRes] = await Promise.all([
+          fetch(`http://localhost:9001/api/v1/earthquake-events?page=${currentPage}`)
+        ]);
+
+        // console.log('Event Response:', eventRes);
+        // console.log('Log Response:', logRes);
+
+        if (!eventRes.ok) {
+          throw new Error(`HTTP error! status: ${eventRes.status}`);
         }
-        
-        const data = await response.json();
-        
-        setEarthquakeEvents(data.events || []);
-        setTotalPages(data.pagination?.total_pages || 1);
-        setPagination(data.pagination || { total_count: 0 });
-        setLoading(false);
+
+        const eventData = await eventRes.json();
+
+        setEarthquakeEvents(eventData.events || []);
+        setTotalPages(eventData.pagination?.total_pages || 1);
+        setPagination(eventData.pagination || { total_count: 0 });
       } catch (err) {
-        setError(`Failed to fetch earthquake events: ${err.message}`);
+        setError(`Failed to fetch data: ${err.message}`);
+      } finally {
         setLoading(false);
       }
     };
-
-    fetchEarthquakeEvents();
+    fetchData();
+    fetch(`http://localhost:9001/api/v1/system-logs?page=1`)
   }, [currentPage]);
 
+
+
+  
   // Handle pagination
   const handlePreviousPage = () => {
     if (currentPage > 1) {
@@ -137,7 +145,7 @@ function Home() {
 
   return (
     <div className="space-y-6">
-      <h1 className="text-3xl font-bold text-gray-900">SeismoSim Dashboard</h1>
+      <h1 className="text-3xl font-bold text-gray-900">Seismic Link Dashboard</h1>
 
       {/* Loading and Error States */}
       {loading && (
@@ -155,24 +163,56 @@ function Home() {
       {!loading && !error && (
         <>
       {/* Dashboard Overview Section */}
-      <h2 className="text-2xl font-bold mb-6">Dashboard Overview</h2>
+      {/* <h2 className="text-2xl font-bold mb-6">Dashboard Overview</h2>
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         <div className="bg-white p-6 rounded-lg shadow-md flex flex-col items-center justify-center text-center">
-          <div className="text-lg font-semibold text-gray-700 mb-2">Active Events</div>
-              <div className="text-5xl font-extrabold text-blue-600">{pagination.total_count}</div>
+          <div className="text-lg font-semibold text-gray-700 mb-2">Seismic Events</div>
+              <div className="text-5xl font-extrabold text-blue-600">{SystemStats.seismic_event_count}</div>
         </div>
         <div className="bg-white p-6 rounded-lg shadow-md flex flex-col items-center justify-center text-center">
-          <div className="text-lg font-semibold text-gray-700 mb-2">Affected Areas</div>
-          <div className="text-5xl font-extrabold text-blue-600">12</div>
+          <div className="text-lg font-semibold text-gray-700 mb-2">Map Updates</div>
+          <div className="text-5xl font-extrabold text-blue-600">{SystemStats.map_update_count}</div>
         </div>
         <div className="bg-white p-6 rounded-lg shadow-md flex flex-col items-center justify-center text-center">
-          <div className="text-lg font-semibold text-gray-700 mb-2">Alerts Sent</div>
-          <div className="text-5xl font-extrabold text-blue-600">45</div>
+          <div className="text-lg font-semibold text-gray-700 mb-2">Alerts Generated</div>
+          <div className="text-5xl font-extrabold text-blue-600">{SystemStats.cap_alert_count}</div>
         </div>
-      </div>
+      </div> */}
       {/* End Dashboard Overview Section */}
 
-          {/* Latest Seismic Events */}
+<div className="w-full px-4 py-8">
+  <div className="w-full bg-white border border-gray-200 rounded-lg shadow px-6 py-5">
+    <p className="text-lg font-semibold text-gray-700 mb-4 text-center">
+      ℹ️ Click on an event to go to map
+    </p>
+
+    <p className="text-base font-semibold text-gray-700 mb-3 text-center">
+      Infrastructure Urgency Levels:
+    </p>
+
+    <div className="flex justify-center flex-wrap gap-6">
+      <div className="flex items-center gap-2">
+        <span className="w-3 h-3 bg-red-500 rounded-full inline-block"></span>
+        <span className="text-sm text-red-600 font-medium">High</span>
+      </div>
+      <div className="flex items-center gap-2">
+        <span className="w-3 h-3 bg-amber-500 rounded-full inline-block"></span>
+        <span className="text-sm text-amber-600 font-medium">Medium</span>
+      </div>
+      <div className="flex items-center gap-2">
+        <span className="w-3 h-3 bg-emerald-500 rounded-full inline-block"></span>
+        <span className="text-sm text-emerald-600 font-medium">Low</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+
+
+
+
+      {/* Latest Seismic Events */}
       <div>
             <div className="flex justify-between items-center mb-6">
               <h2 className="text-2xl font-bold">Latest Seismic Events</h2>
@@ -240,9 +280,31 @@ function Home() {
                           <div className="font-semibold mb-2 text-gray-700">Critical Infrastructure:</div>
                           <div className="max-h-48 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100">
                             <ul className="list-disc list-inside space-y-1 pr-2">
-                              {event.critical_infrastructure.map((infra, index) => (
-                                <li key={index} className="text-gray-600">{infra.name}</li>
-                              ))}
+                              {event.critical_infrastructure.map((infra, index) => {
+                                let textColor = "";
+                                let dotColor = "";
+
+                                if (infra.urgency === "High") {
+                                  textColor = "text-red-600";
+                                  dotColor = "bg-red-500";
+                                } else if (infra.urgency === "Medium") {
+                                  textColor = "text-amber-600";
+                                  dotColor = "bg-amber-500";
+                                } else if (infra.urgency === "Low") {
+                                  textColor = "text-emerald-600";
+                                  dotColor = "bg-emerald-500";
+                                } else {
+                                  textColor = "text-gray-600";
+                                  dotColor = "bg-gray-400";
+                                }
+
+                                return (
+                                  <li key={index} className={`flex items-center gap-2 ${textColor}`}>
+                                    {infra.name}
+                                    <span className={`w-3 h-3 rounded-full inline-block ${dotColor}`}></span>
+                                  </li>
+                                );
+                              })}
                             </ul>
                           </div>
                         </div>
