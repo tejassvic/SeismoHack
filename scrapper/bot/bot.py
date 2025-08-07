@@ -205,6 +205,14 @@ class ScraperBot:
                         self.logger.info(f"Linked {len(infrastructure_ids)} infrastructure items to earthquake {event_id}")
                     else:
                         self.logger.warning(f"Failed to insert infrastructure for earthquake {event_id}")
+
+                    if self.db_manager:
+                        try:
+                            description = f"Map updated with infrastructure data for {event_name.split('-')[1].strip()} region"
+                            await self.db_manager.add_system_log('Map Update', description)
+                        except Exception as e:
+                            self.logger.warning(f"Failed to log map update: {e}")
+
                 else:
                     self.logger.info(f"No critical infrastructure found near earthquake {event_id}")
             
