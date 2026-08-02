@@ -53,9 +53,16 @@ def create_mock_db_manager():
 
 @pytest.fixture
 def mock_db():
-    """Create a mock database manager and patch it before importing main"""
+    """Create a mock database manager and patch it in main before testing.
+
+    main.py binds DatabaseManager via ``from database import DatabaseManager``,
+    so we must patch ``main.DatabaseManager`` (the reference actually used).
+    Because ``main`` is cached after the first import, patching
+    ``database.DatabaseManager`` alone does NOT update ``main.DatabaseManager``,
+    which caused later tests to keep using a stale mock from the first test.
+    """
     mock_instance = create_mock_db_manager()
-    with patch('database.DatabaseManager', return_value=mock_instance):
+    with patch('main.DatabaseManager', return_value=mock_instance):
         import main as main_module
         main_module.db_manager = mock_instance
         yield mock_instance, main_module.app
