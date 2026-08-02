@@ -316,7 +316,7 @@ class DataProcessor:
 
         return True
 
-    async def get_statistics(self, events):
+    def get_statistics(self, events):
         """
         Calculate statistics for earthquake events.
 
