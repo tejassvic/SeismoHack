@@ -5,6 +5,7 @@ pydantic
 python-multipart==0.0.6
 aiohttp==3.9.1
 asyncpg==0.29.0
+sqlalchemy
 
 # Testing
 pytest==8.3.0
