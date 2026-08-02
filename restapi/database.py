@@ -6,29 +6,13 @@ with proper error handling and connection management using async operations.
 """
 
 import asyncpg
-import os
 import json
-from datetime import datetime
+import os
 
-def merge_by_osm_id(list1, list2):
-    """
-    Merge two lists of dicts on the 'osm_id' key.
-    
-    If the same osm_id exists in both, combine the dictionaries.
-    """
-    # Index list2 by osm_id
-    index = {item['osm_id']: item for item in list2}
+from logger import get_logger
 
-    merged = []
-    for item1 in list1:
-        osm_id = item1['osm_id']
-        item2 = index.get(osm_id, {})
-        
-        # Combine dictionaries (item2 may be empty if not found)
-        merged_item = {**item1, **item2}
-        merged.append(merged_item)
+logger = get_logger('database')
 
-    return merged
 
 class DatabaseManager:
     """
@@ -66,7 +50,7 @@ class DatabaseManager:
             self.connection = await asyncpg.connect(**self.db_config)
             return True
         except Exception as e:
-            print(f"Error connecting to PostgreSQL: {e}")
+            logger.error(f"Error connecting to PostgreSQL: {e}")
             return False
     
     async def disconnect(self):
@@ -134,7 +118,7 @@ class DatabaseManager:
             
             return True
         except Exception as e:
-            print(f"Error creating table: {e}")
+            logger.error(f"Error creating table: {e}")
             return False
 
     async def add_system_log(self, event_type, description):
@@ -153,11 +137,11 @@ class DatabaseManager:
                 INSERT INTO system_logs (event_type, description)
                 VALUES ($1, $2)
             """, event_type, description)
-            
-            print(f"Added system log: {event_type} - {description}")
+
+            logger.info(f"Added system log: {event_type} - {description}")
             return True
         except Exception as e:
-            print(f"Error adding system log: {e}")
+            logger.error(f"Error adding system log: {e}")
             return False
 
     async def get_earthquake_events(self, page: int = 1, page_size: int = 10):
@@ -197,12 +181,31 @@ class DatabaseManager:
             for event in events:
                 event_dict = dict(event)
 
-                # # Get critical infrastructure for this event
-                critical_structures = json.loads(event_dict['critical_structures'])
+                # Get critical infrastructure for this event
+                # critical_structures is a text[] column, so asyncpg returns a list of JSON strings
+                raw = event_dict['critical_structures']
+                if raw:
+                    critical_structures = [json.loads(s) if isinstance(s, str) else s for s in raw]
+                else:
+                    critical_structures = []
                 if critical_structures and len(critical_structures) > 0:
                     osm_ids = [event['osm_id'] for event in critical_structures]
                     infrastructure = await self.get_infrastructure_for_earthquake(osm_ids)
-                    event_dict['critical_infrastructure'] = merge_by_osm_id(critical_structures, infrastructure)
+                    urgency_order = {
+                        "High": 0,
+                        "Medium": 1,
+                        "Low": 2
+                    }
+                    infra_index = {item['osm_id']: item for item in infrastructure}
+                    merged_structures = [
+                        {**item, **infra_index.get(item['osm_id'], {})}
+                        for item in critical_structures
+                    ]
+                    sorted_data = sorted(
+                        merged_structures,
+                        key=lambda x: urgency_order.get(x["urgency"], 99)
+                    )
+                    event_dict['critical_infrastructure'] = sorted_data
                 else:
                     event_dict['critical_infrastructure'] = []
             
@@ -219,7 +222,7 @@ class DatabaseManager:
             }
             
         except Exception as e:
-            print(f"Error getting earthquake events: {e}")
+            logger.error(f"Error getting earthquake events: {e}")
             return {
                 'events': [],
                 'pagination': {
@@ -278,7 +281,7 @@ class DatabaseManager:
             return infrastructure_list
 
         except Exception as e:
-            print(f"Error getting infrastructure for OSM IDs {osm_ids}: {e}")
+            logger.error(f"Error getting infrastructure for OSM IDs {osm_ids}: {e}")
             return []
 
 
@@ -332,7 +335,7 @@ class DatabaseManager:
             }
             
         except Exception as e:
-            print(f"Error getting system logs: {e}")
+            logger.error(f"Error getting system logs: {e}")
             return {
                 'logs': [],
                 'pagination': {

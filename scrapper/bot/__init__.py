@@ -16,16 +16,11 @@ Main components:
 from .database import DatabaseManager
 from .scraper import EarthquakeScraper
 from .processor import DataProcessor
-from .logger import setup_logger
 from .bot import ScraperBot
-
-__version__ = "2.0.0"
-__author__ = "Scraper Bot Team"
 
 __all__ = [
     'DatabaseManager',
-    'EarthquakeScraper', 
+    'EarthquakeScraper',
     'DataProcessor',
-    'setup_logger',
     'ScraperBot'
-] 
+]

@@ -1,16 +1,23 @@
 services:
-  frontend:
-    build:
-      context: ./frontend
-    container_name: frontend
+  db:
+    image: postgres:15
+    container_name: postgres-db
+    restart: always
+    environment:
+      - POSTGRES_DB=earthquake_db
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=mysecret
+    volumes:
+      - pgdata:/var/lib/postgresql/data
     ports:
-      - "9000:9000"
-    command: serve -s dist -l 9000
-    depends_on:
-      db:
-        condition: service_healthy
+      - "5432:5432"
     networks:
       - app-network
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
 
   restapi:
     build:
@@ -30,6 +37,12 @@ services:
         condition: service_healthy
     networks:
       - app-network
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "http://localhost:9001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
 
   scrapper:
     build:
@@ -42,31 +55,33 @@ services:
       - DB_PASSWORD=mysecret
       - DB_HOST=db
       - DB_PORT=5432
+      - SCRAPER_INTERVAL=300
     depends_on:
       db:
         condition: service_healthy
     networks:
       - app-network
 
-  db:
-    image: postgres:15
-    container_name: postgres-db
-    restart: always
-    environment:
-      - POSTGRES_DB=earthquake_db
-      - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=mysecret
-    volumes:
-      - pgdata:/var/lib/postgresql/data
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: http://localhost:9001
+    container_name: frontend
     ports:
-      - "5432:5432"  # <--- This line exposes the DB to your host machine
+      - "9000:9000"
+    command: serve -s dist -l 9000
+    depends_on:
+      restapi:
+        condition: service_started
     networks:
       - app-network
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres"]
-      interval: 5s
-      timeout: 3s
-      retries: 5
+      test: ["CMD", "wget", "--spider", "http://localhost:9000/"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
 
 volumes:
   pgdata:

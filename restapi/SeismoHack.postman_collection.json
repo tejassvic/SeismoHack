@@ -1,42 +1,78 @@
 {
 	"info": {
-		"_postman_id": "00bc8cd5-5986-4ba8-a335-60991233cf53",
-		"name": "SeismoHack",
+		"_postman_id": "seismohack-v2-2025",
+		"name": "SeismoHack API",
+		"description": "Complete API collection for SeismoHack - Seismic Link Earthquake Monitoring & Emergency Response Simulator\n\nBase URL: http://localhost:9001\n\nEndpoints:\n- GET  /                          - API root info\n- GET  /api/v1/earthquake-events  - Paginated earthquake events\n- GET  /api/v1/system-logs        - Paginated system logs\n- POST /api/v1/send-alert         - Simulate CAP alert dispatch\n- GET  /health                    - Health check",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-		"_exporter_id": "31375167",
-		"_collection_link": "https://www.postman.com/flight-geologist-26301336/workspace/my-workspace/collection/31375167-00bc8cd5-5986-4ba8-a335-60991233cf53?action=share&source=collection_link&creator=31375167"
+		"_exporter_id": "seismohack"
 	},
 	"item": [
+		{
+			"name": "Root",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "http://localhost:9001/",
+					"protocol": "http",
+					"host": ["localhost"],
+					"port": "9001",
+					"path": [""]
+				},
+				"description": "Get API information and available endpoints"
+			},
+			"response": [
+				{
+					"name": "Success",
+					"status": "OK",
+					"code": 200,
+					"header": [
+						{ "key": "Content-Type", "value": "application/json" },
+						{ "key": "X-Request-ID", "value": "a1b2c3d4" }
+					],
+					"body": "{\n    \"message\": \"Seismic Events API\",\n    \"version\": \"1.0.0\",\n    \"endpoints\": {\n        \"earthquake_events\": \"/api/v1/earthquake-events\",\n        \"system_logs\": \"/api/v1/system-logs\"\n    }\n}"
+				}
+			]
+		},
 		{
 			"name": "Earthquake Events",
 			"request": {
 				"method": "GET",
 				"header": [],
 				"url": {
-					"raw": "http://localhost:8000/api/v1/earthquake-events?page=1&page_size=5",
+					"raw": "http://localhost:9001/api/v1/earthquake-events?page=1&page_size=10",
 					"protocol": "http",
-					"host": [
-						"localhost"
-					],
-					"port": "8000",
-					"path": [
-						"api",
-						"v1",
-						"earthquake-events"
-					],
+					"host": ["localhost"],
+					"port": "9001",
+					"path": ["api", "v1", "earthquake-events"],
 					"query": [
-						{
-							"key": "page",
-							"value": "1"
-						},
-						{
-							"key": "page_size",
-							"value": "5"
-						}
+						{ "key": "page", "value": "1", "description": "Page number (1-based)" },
+						{ "key": "page_size", "value": "10", "description": "Items per page (max 100)" }
 					]
-				}
+				},
+				"description": "Get paginated earthquake events with linked critical infrastructure, sorted by urgency (High → Medium → Low)"
 			},
-			"response": []
+			"response": [
+				{
+					"name": "Success - Page 1",
+					"status": "OK",
+					"code": 200,
+					"header": [
+						{ "key": "Content-Type", "value": "application/json" },
+						{ "key": "X-Request-ID", "value": "b2c3d4e5" }
+					],
+					"body": "{\n    \"events\": [\n        {\n            \"event_id\": \"EQ-2025-03-21-123456\",\n            \"event_name\": \"EQ-2025-03-21-123456\",\n            \"origin_time\": \"2025-03-21T12:34:56+05:30\",\n            \"latitude\": 28.6139,\n            \"longitude\": 77.2090,\n            \"event_type\": \"Reviewed\",\n            \"magnitude\": 5.2,\n            \"depth_km\": 10.0,\n            \"empirical_radius_adj\": 45.67,\n            \"strong_radius_adj\": 22.34,\n            \"max_radius_adj\": 89.12,\n            \"empirical_area\": 6550.00,\n            \"strong_area\": 1567.00,\n            \"max_area\": 24950.00,\n            \"critical_infrastructure\": [\n                {\n                    \"osm_id\": \"node_12345\",\n                    \"name\": \"City Hospital\",\n                    \"category\": \"hospital\",\n                    \"urgency\": \"High\",\n                    \"distance_km\": 3.5,\n                    \"distance_meters\": 3500.0\n                },\n                {\n                    \"osm_id\": \"node_67890\",\n                    \"name\": \"Delhi Public School\",\n                    \"category\": \"school\",\n                    \"urgency\": \"Medium\",\n                    \"distance_km\": 8.2,\n                    \"distance_meters\": 8200.0\n                }\n            ],\n            \"created_at\": \"2025-03-21T12:34:56+05:30\"\n        }\n    ],\n    \"pagination\": {\n        \"page\": 1,\n        \"page_size\": 10,\n        \"total_count\": 25,\n        \"total_pages\": 3\n    }\n}"
+				},
+				{
+					"name": "Validation Error - Invalid Page",
+					"status": "Unprocessable Entity",
+					"code": 422,
+					"header": [
+						{ "key": "Content-Type", "value": "application/json" }
+					],
+					"body": "{\n    \"detail\": [\n        {\n            \"type\": \"greater_than_equal\",\n            \"loc\": [\"query\", \"page\"],\n            \"msg\": \"Input should be greater than or equal to 1\",\n            \"input\": \"0\"\n        }\n    ]\n}"
+				}
+			]
 		},
 		{
 			"name": "System Logs",
@@ -44,30 +80,116 @@
 				"method": "GET",
 				"header": [],
 				"url": {
-					"raw": "http://localhost:8000/api/v1/system-logs?page=1&page_size=10",
+					"raw": "http://localhost:9001/api/v1/system-logs?page=1&page_size=10",
 					"protocol": "http",
-					"host": [
-						"localhost"
-					],
-					"port": "8000",
-					"path": [
-						"api",
-						"v1",
-						"system-logs"
-					],
+					"host": ["localhost"],
+					"port": "9001",
+					"path": ["api", "v1", "system-logs"],
 					"query": [
-						{
-							"key": "page",
-							"value": "1"
-						},
-						{
-							"key": "page_size",
-							"value": "10"
-						}
+						{ "key": "page", "value": "1", "description": "Page number (1-based)" },
+						{ "key": "page_size", "value": "10", "description": "Items per page (max 100)" }
 					]
-				}
+				},
+				"description": "Get paginated system logs with event type statistics"
 			},
-			"response": []
+			"response": [
+				{
+					"name": "Success",
+					"status": "OK",
+					"code": 200,
+					"header": [
+						{ "key": "Content-Type", "value": "application/json" },
+						{ "key": "X-Request-ID", "value": "c3d4e5f6" }
+					],
+					"body": "{\n    \"logs\": [\n        {\n            \"id\": 42,\n            \"date\": \"2025-03-21T12:35:00+05:30\",\n            \"event_type\": \"Seismic Event\",\n            \"description\": \"Magnitude 5.2 earthquake detected in Delhi region\"\n        },\n        {\n            \"id\": 43,\n            \"date\": \"2025-03-21T12:40:00+05:30\",\n            \"event_type\": \"Map Update\",\n            \"description\": \"Map updated with infrastructure data for Delhi region\"\n        },\n        {\n            \"id\": 44,\n            \"date\": \"2025-03-21T12:45:00+05:30\",\n            \"event_type\": \"Cap Alert\",\n            \"description\": \"CAP Alert issued for event_id 'EQ-2025-03-21-123456' | Affected Area: Delhi NCR | Target Services: Police | Severity: Severe | Urgency: Immediate\"\n        }\n    ],\n    \"stats\": {\n        \"total_logs\": 100,\n        \"seismic_event_count\": 45,\n        \"map_update_count\": 35,\n        \"cap_alert_count\": 20\n    },\n    \"pagination\": {\n        \"page\": 1,\n        \"page_size\": 10,\n        \"total_count\": 100,\n        \"total_pages\": 10\n    }\n}"
+				}
+			]
+		},
+		{
+			"name": "Send Alert",
+			"request": {
+				"method": "POST",
+				"header": [
+					{ "key": "Content-Type", "value": "application/json" }
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"event_id\": \"EQ-2025-03-21-123456\",\n    \"area_description\": \"Delhi NCR - Northern region including Ghaziabad and Noida\",\n    \"target_services\": \"Police\",\n    \"severity\": \"Severe\",\n    \"urgency\": \"Immediate\"\n}",
+					"options": { "raw": { "language": "json" } }
+				},
+				"url": {
+					"raw": "http://localhost:9001/api/v1/send-alert",
+					"protocol": "http",
+					"host": ["localhost"],
+					"port": "9001",
+					"path": ["api", "v1", "send-alert"]
+				},
+				"description": "Simulate a CAP (Common Alerting Protocol) alert dispatch. The alert is logged to the system_logs table."
+			},
+			"response": [
+				{
+					"name": "Success",
+					"status": "OK",
+					"code": 200,
+					"header": [
+						{ "key": "Content-Type", "value": "application/json" },
+						{ "key": "X-Request-ID", "value": "d4e5f6a7" }
+					],
+					"body": "{\n    \"message\": \"Alert dispatched and logged successfully\",\n    \"status\": \"success\"\n}"
+				},
+				{
+					"name": "Validation Error",
+					"status": "Unprocessable Entity",
+					"code": 422,
+					"header": [
+						{ "key": "Content-Type", "value": "application/json" }
+					],
+					"body": "{\n    \"detail\": [\n        {\n            \"type\": \"missing\",\n            \"loc\": [\"body\", \"event_id\"],\n            \"msg\": \"Field required\",\n            \"input\": {}\n        }\n    ]\n}"
+				}
+			]
+		},
+		{
+			"name": "Health Check",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "http://localhost:9001/health",
+					"protocol": "http",
+					"host": ["localhost"],
+					"port": "9001",
+					"path": ["health"]
+				},
+				"description": "Check API and database health status"
+			},
+			"response": [
+				{
+					"name": "Healthy",
+					"status": "OK",
+					"code": 200,
+					"header": [
+						{ "key": "Content-Type", "value": "application/json" },
+						{ "key": "X-Request-ID", "value": "e5f6a7b8" }
+					],
+					"body": "{\n    \"status\": \"healthy\",\n    \"database\": \"connected\"\n}"
+				},
+				{
+					"name": "Unhealthy",
+					"status": "OK",
+					"code": 200,
+					"header": [
+						{ "key": "Content-Type", "value": "application/json" }
+					],
+					"body": "{\n    \"status\": \"unhealthy\",\n    \"database\": \"disconnected\"\n}"
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:9001",
+			"type": "string"
 		}
 	]
 }

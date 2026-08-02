@@ -3,4 +3,4 @@ DB_NAME=earthquake_db
 DB_USER=postgres
 DB_PASSWORD=mysecret
 DB_HOST=127.0.0.1
-DB_PORT=6543 
+DB_PORT=5432

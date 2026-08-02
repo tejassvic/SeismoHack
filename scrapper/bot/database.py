@@ -1,15 +1,17 @@
 # database.py - Async SQLAlchemy ORM implementation
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
-from sqlalchemy import String, Float, Integer, TIMESTAMP, JSON, ARRAY, text
-from sqlalchemy.dialects.postgresql import JSONB
-from typing import Optional, List, Dict, Any
-import os
-from datetime import datetime
 import json
+import os
 from contextlib import asynccontextmanager
+from datetime import datetime
+from typing import Any, Dict, List, Optional
+
 from dotenv import load_dotenv
-from .logger import setup_logger, get_logger
+from sqlalchemy import ARRAY, Float, Integer, String, TIMESTAMP, text
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+from .logger import setup_logger
 
 load_dotenv()
 
@@ -35,8 +37,7 @@ class EarthquakeEvent(Base):
     empirical_area: Mapped[float] = mapped_column(Float)
     strong_area: Mapped[float] = mapped_column(Float)
     max_area: Mapped[float] = mapped_column(Float)
-    # critical_structures: Mapped[Optional[List[str]]] = mapped_column(ARRAY(String))
-    critical_structures: Mapped[Optional[Dict[str, Any]]] = mapped_column(JSONB)
+    critical_structures: Mapped[Optional[List[str]]] = mapped_column(ARRAY(String))
     created_at: Mapped[datetime] = mapped_column(TIMESTAMP(timezone=True), server_default=text('CURRENT_TIMESTAMP'))
 
 class CriticalInfrastructure(Base):
@@ -203,13 +204,13 @@ class DatabaseManager:
             session.add(SystemLog(event_type=event_type, description=description))
             await session.commit()
     
-    async def link_infrastructure_to_earthquake(self, event_id: str, infrastructure_ids) -> bool:
+    async def link_infrastructure_to_earthquake(self, event_id: str, infrastructure_data) -> bool:
         """
         Link critical infrastructure to an earthquake event
 
         Args:
             event_id (str): Earthquake event ID
-            infrastructure_ids (list): List of infrastructure IDs to link
+            infrastructure_data (list): List of infrastructure dicts with osm_id, distance, urgency
 
         Returns:
             bool: True if linking successful
@@ -221,16 +222,18 @@ class DatabaseManager:
                     SET critical_structures = :critical_structures
                     WHERE event_id = :event_id
                 """
+                # critical_structures is text[], so store as array of JSON strings
+                critical_structures = [json.dumps(item) for item in infrastructure_data]
                 await session.execute(
                     text(stmt),
                     {
-                        "critical_structures": json.dumps(infrastructure_ids),
+                        "critical_structures": critical_structures,
                         "event_id": event_id
                     }
                 )
                 await session.commit()
 
-                self.logger.info(f"Linked {len(infrastructure_ids)} infrastructure items to earthquake {event_id}")
+                self.logger.info(f"Linked {len(infrastructure_data)} infrastructure items to earthquake {event_id}")
                 return True
 
         except Exception as e:
@@ -245,7 +248,7 @@ class DatabaseManager:
                 result = await session.execute(text("SELECT 1"))
                 return bool(result.scalar())
         except Exception as e:
-            print(f"Connection test failed: {e}")
+            self.logger.error(f"Connection test failed: {e}")
             return False
 
     async def close(self):

@@ -16,7 +16,6 @@ RUN apt-get update && apt-get install -y \
     zlib1g-dev \
     && rm -rf /var/lib/apt/lists/*
 
-
 # Set workdir
 WORKDIR /app
 
@@ -26,10 +25,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy project files
 COPY . .
-RUN chmod +x /app//wait-for-it.sh
+RUN chmod +x /app/wait-for-it.sh
 
-# Expose the port FastAPI will run on (default: 8000)
-EXPOSE 8001
+# Expose the port FastAPI runs on
+EXPOSE 9001
 
 # Run the FastAPI app with Uvicorn
-CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8001"]
+CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "9001"]

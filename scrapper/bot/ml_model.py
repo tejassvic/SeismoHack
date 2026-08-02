@@ -1,10 +1,12 @@
 import joblib
 import numpy as np
 import pandas as pd
+import os
 
-# Load model and label encoders
-model = joblib.load("./urgency_model.pkl")
-label_encoders = joblib.load("./label_encoders.pkl")
+# Load model and label encoders from the module directory
+_module_dir = os.path.dirname(os.path.abspath(__file__))
+model = joblib.load(os.path.join(_module_dir, "..", "urgency_model.pkl"))
+label_encoders = joblib.load(os.path.join(_module_dir, "..", "label_encoders.pkl"))
 
 # Define feature columns (same as during training)
 FEATURE_COLUMNS = [
