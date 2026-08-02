@@ -34,8 +34,10 @@ jobs:
 
       - name: Install dependencies
         run: |
-          cd restapi
-          pip install -r requirements.txt
+          # Backend tests import the scrapper's DataProcessor, so scrapper
+          # dependencies (osmnx, pandas, joblib, etc.) are required too.
+          pip install -r restapi/requirements.txt
+          pip install -r scrapper/requirements.txt
           pip install pytest httpx
 
       - name: Run API tests
